@@ -36,9 +36,8 @@ export interface BoothSlot extends Rect {
 }
 
 export type PropKind =
-  | 'big-top'
-  | 'round-tent'
-  | 'peaked-tent'
+  | 'garbage-pile'
+  | 'spinner'
   | 'ferris-wheel'
   | 'tower'
   | 'wagon'
@@ -52,7 +51,7 @@ export type PropKind =
 
 export interface Prop extends Rect {
   kind: PropKind;
-  /** Picks a colour scheme, or which kind of cart. */
+  /** Picks a colour scheme, which kind of cart, or how a heap of garbage lies. */
   variant: number;
 }
 
@@ -95,8 +94,8 @@ export function seededRandom(seed: number): () => number {
 /**
  * Lays out the midway for a list of games. Booths line both sides of the
  * avenue, two per row starting by the gate, and the avenue grows as games are
- * added. Slots without a game become "coming soon" booths. Tents, rides, a
- * tower and carts fill the space around them.
+ * added. Slots without a game become "coming soon" booths. Heaps of garbage,
+ * parked police spinners, rides, a tower and carts fill the space around them.
  */
 export function layoutMidway(gameIds: readonly string[]): MidwayMap {
   const rows = Math.max(MIN_ROWS, Math.ceil(gameIds.length / 2));
@@ -137,12 +136,13 @@ export function layoutMidway(gameIds: readonly string[]): MidwayMap {
     block({ x, y, w, h });
   };
 
-  // Along the back: tents and rides round the big top at the head of the avenue.
-  add('round-tent', 1, 1, 4, 4, 0);
+  // Along the back: garbage heaps and a ride round a police spinner set down
+  // at the head of the avenue.
+  add('garbage-pile', 1, 1, 4, 4, 0);
   add('ferris-wheel', 6, 1, 4, 3);
-  add('big-top', AVENUE_X - 1, 1, 4, 4);
-  add('peaked-tent', 15, 1, 4, 3, 0);
-  add('round-tent', 19, 1, 4, 4, 1);
+  add('spinner', AVENUE_X - 1, 1, 4, 4, 0);
+  add('garbage-pile', 15, 1, 4, 3, 1);
+  add('garbage-pile', 19, 1, 4, 4, 2);
   add('planter', 5, 5);
   add('planter', 9, 5);
   add('planter', 14, 5);
@@ -179,9 +179,9 @@ export function layoutMidway(gameIds: readonly string[]): MidwayMap {
     }
   }
 
-  // Beside the booths: wagons and carts on the left, a tent and carts on the right.
+  // Beside the booths: wagons and carts on the left, a spinner and carts on the right.
   const side = FIRST_ROW_Y;
-  // A billboard for AI DevCon London, rising above the peaked tent on the right.
+  // A billboard for AI DevCon London, rising above the spinner on the right.
   add('billboard', 19, side - 1, 3, 1);
   add('wagon', 2, side, 3, 1, 0);
   add('wagon', 2, side + 2, 3, 1, 1);
@@ -189,7 +189,7 @@ export function layoutMidway(gameIds: readonly string[]): MidwayMap {
   add('bench', 5, side + 3);
   add('balloons', 1, side + 4);
   add('planter', 6, side + 5);
-  add('peaked-tent', 18, side, 4, 3, 1);
+  add('spinner', 18, side, 4, 3, 1);
   add('cart', 17, side + 4, 1, 1, 1);
   add('cart', 21, side + 4, 1, 1, 2);
   add('bench', 19, side + 5);
@@ -205,7 +205,7 @@ export function layoutMidway(gameIds: readonly string[]): MidwayMap {
   }
 
   // By the gate.
-  add('round-tent', 2, entrance, 4, 4, 2);
+  add('garbage-pile', 2, entrance, 4, 4, 3);
   add('cart', 7, entrance + 1, 1, 1, 3);
   add('ticket-booth', AVENUE_X - 2, height - 2);
   // A concrete tower by the gate, the city crowding in on the fairground.

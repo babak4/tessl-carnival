@@ -8,10 +8,12 @@ import {
   drawBunting,
   drawCloud,
   drawFloaters,
+  drawFlyingSpinner,
   drawFrontHedge,
   drawField,
   drawGroundLayer,
   drawProp,
+  drawRain,
   drawSkyline,
   drawWalker,
   groundBounds,
@@ -105,6 +107,14 @@ export function startMidway(canvas: HTMLCanvasElement, options: MidwayOptions): 
     y: Math.random(),
     size: 0.7 + Math.random() * 0.6,
     speed: 3 + Math.random() * 4,
+  }));
+  // Police spinners patrolling over the city, some each way.
+  const flights = Array.from({ length: 4 }, (_, i) => ({
+    x: Math.random(),
+    y: 0.2 + Math.random() * 0.7,
+    size: 0.5 + Math.random() * 0.5,
+    speed: 18 + Math.random() * 22,
+    dir: i % 2 === 0 ? 1 : -1,
   }));
   const floaters: Floater[] = [];
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -281,6 +291,12 @@ export function startMidway(canvas: HTMLCanvasElement, options: MidwayOptions): 
       const y = HORIZON - camera.y - 50 - cloud.y * 100;
       drawCloud(ctx, x, y, cloud.size);
     }
+    for (const flight of flights) {
+      const travel = (calm ? 0 : t * flight.speed) * flight.dir;
+      const x = ((((flight.x * span - camera.x * 0.4 + travel) % span) + span) % span) - 100;
+      const y = HORIZON - camera.y - 30 - flight.y * 110;
+      drawFlyingSpinner(ctx, x, y, flight.size, flight.dir, t);
+    }
 
     // Snap the camera to whole device pixels so the pre-drawn ground stays crisp.
     const k = dpr * zoom;
@@ -379,6 +395,10 @@ export function startMidway(canvas: HTMLCanvasElement, options: MidwayOptions): 
     if (onScreen(archBounds(map))) faded(archBounds(map), Infinity, () => drawArch(ctx, map, t));
     drawBunting(ctx, map, t, visible);
     drawFloaters(ctx, floaters);
+
+    // Rain over everything, in screen pixels; still streaks for reduced motion.
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawRain(ctx, canvas.clientWidth, canvas.clientHeight, (HORIZON - cam.y) * zoom, calm ? 0 : t);
 
     // The prompt over the booth in reach, at full resolution.
     if (inReach?.gameId) {

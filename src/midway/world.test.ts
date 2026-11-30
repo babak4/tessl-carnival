@@ -48,6 +48,14 @@ describe('layoutMidway', () => {
     expect(isBlocked(map, -1, 0)).toBe(true);
   });
 
+  it('puts garbage heaps and police spinners where the tents stood', () => {
+    const map = layoutMidway(['water-cannon']);
+    const kinds = map.props.map((p) => p.kind as string);
+    expect(kinds.filter((k) => k.includes('tent') || k === 'big-top')).toEqual([]);
+    expect(kinds.filter((k) => k === 'garbage-pile')).toHaveLength(4);
+    expect(kinds.filter((k) => k === 'spinner')).toHaveLength(2);
+  });
+
   it('lets the player reach every booth from the gate', () => {
     const ids = Array.from({ length: 7 }, (_, i) => `game-${i}`);
     const map = layoutMidway(ids);
