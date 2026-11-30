@@ -182,7 +182,7 @@ function draw(
   ctx.textAlign = 'left';
   ctx.fillText(`Score ${state.score}`, 16, HEIGHT - 20);
   ctx.textAlign = 'right';
-  ctx.fillText(`Water ${state.tank}/${TANK_SIZE}`, WIDTH - 16, HEIGHT - 20);
+  ctx.fillText(`Rain ${state.tank}/${TANK_SIZE}`, WIDTH - 16, HEIGHT - 20);
 
   if (state.phase === 'over') {
     ctx.fillStyle = colors.background;
@@ -192,7 +192,7 @@ function draw(
     ctx.textAlign = 'center';
     ctx.fillStyle = colors.accent;
     ctx.font = canvasFont('title', 'bold');
-    ctx.fillText(`Tank empty! You scored ${state.score}`, WIDTH / 2, HEIGHT / 2);
+    ctx.fillText(`Time to die. You scored ${state.score}`, WIDTH / 2, HEIGHT / 2);
     ctx.fillStyle = colors.text;
     ctx.font = canvasFont('body');
     ctx.fillText('Click to play again', WIDTH / 2, HEIGHT / 2 + 40);
@@ -201,8 +201,9 @@ function draw(
 
 export const waterCannon: CarnivalGame = {
   id: 'water-cannon',
-  name: 'Water Cannon',
-  description: 'Soak the targets before your tank runs dry. Faster targets score more.',
+  name: 'Tears in Rain',
+  description:
+    'Soak the escaped replicants with rain before the storm runs dry. Faster replicants score more.',
 
   start(canvas) {
     const ctx = canvas.getContext('2d');

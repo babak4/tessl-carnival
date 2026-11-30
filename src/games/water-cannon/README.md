@@ -1,11 +1,13 @@
-# Water Cannon
+# Tears in Rain
 
-Soak the targets on the three rails before your tank runs dry.
+Escaped replicants glide along three neon rails. Soak them with rain before the
+storm runs dry. Its id is still `water-cannon`, so its scores and links carry
+over from when the booth was called Water Cannon.
 
 ## How to play
 
-- Move the mouse to aim the cannon, and click to fire a shot of water.
-- You have 15 shots. The game ends when the tank is empty and the last shot has landed.
+- Move the mouse to aim the cannon, and click to fire a shot of rain.
+- You have 15 shots. The game ends when the storm runs dry and the last shot has landed.
 - Click again on the game over screen to play another round.
 
 ## Scoring

@@ -1,19 +1,20 @@
 /**
- * The carnival's colours, fonts and sizes. Games draw with these rather than
+ * The carnival's colours, fonts and sizes: neon on a rainy night, after Blade
+ * Runner's Los Angeles. Games draw with these rather than
  * their own values, so every booth on the midway looks like it belongs.
  */
 export const theme = {
   colors: {
-    background: '#1b1035',
-    surface: '#2a1a52',
-    text: '#fff8e7',
-    muted: '#b9a9d9',
-    accent: '#ffcc33',
-    danger: '#ff5a5f',
-    stripeA: '#e63946',
-    stripeB: '#fff8e7',
-    water: '#5ec8f2',
-    wood: '#8a5a3b',
+    background: '#0b0c16',
+    surface: '#1a1c33',
+    text: '#e6f1ff',
+    muted: '#8f96c2',
+    accent: '#ffb347',
+    danger: '#ff3864',
+    stripeA: '#ff2a6d',
+    stripeB: '#d1f7ff',
+    water: '#05d9e8',
+    wood: '#4a3f4f',
   },
   font: {
     family: '"Trebuchet MS", "Segoe UI", system-ui, sans-serif',
