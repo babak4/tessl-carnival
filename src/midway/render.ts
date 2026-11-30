@@ -3,6 +3,7 @@ import bannerUrl from './aidevcon-banner.png';
 import { palette } from './palette';
 import {
   CART_KINDS,
+  seededRandom,
   toScreen,
   type BoothSlot,
   type MidwayMap,
@@ -370,6 +371,8 @@ export function drawGroundLayer(map: MidwayMap, wanted: number): GroundLayer {
   }
   ctx.stroke();
 
+  drawLitter(ctx, map);
+
   // Concrete blocks crowding in behind the midway.
   for (let i = 0; i < map.width; i += 2) cityBlock(ctx, i + 0.3 + hash(i, 1) * 0.4, -2.2, i);
   for (let i = 2; i < map.height; i += 2) cityBlock(ctx, -2.2, i + 0.3 + hash(2, i) * 0.4, -i);
@@ -377,6 +380,89 @@ export function drawGroundLayer(map: MidwayMap, wanted: number): GroundLayer {
   hedge(ctx, { x: 0, y: 0, w: map.width, h: 1 });
   hedge(ctx, { x: 0, y: 0, w: 1, h: map.height });
   return { canvas, scale };
+}
+
+/**
+ * Clutter on the pavements: rubbish piled against the edges, with scraps of
+ * paper, crushed cans and rain puddles reflecting the neon in between.
+ */
+function drawLitter(ctx: Ctx, map: MidwayMap) {
+  const isPath = (x: number, y: number) =>
+    x >= 0 && y >= 0 && x < map.width && y < map.height && map.ground[y * map.width + x] === 'path';
+  const sides = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ] as const;
+  for (let y = 1; y < map.height - 1; y++) {
+    for (let x = 1; x < map.width - 1; x++) {
+      if (!isPath(x, y)) continue;
+      if (hash(x, y, 7) > 0.7) {
+        const [px, py] = at(x + 0.2 + hash(x, y, 8) * 0.6, y + 0.2 + hash(x, y, 9) * 0.6);
+        oval(ctx, px, py, 9 + hash(x, y, 10) * 6, 4, palette.puddle);
+        stroke(
+          ctx,
+          [
+            [px - 4, py - 1],
+            [px + 3, py + 1],
+          ],
+          hash(x, y, 11) > 0.5 ? palette.sky2 : palette.pinkShade,
+          0.8,
+        );
+      }
+      for (let i = 0; i < 3; i++) {
+        if (hash(x, y, 20 + i) > 0.6) continue;
+        const [px, py] = at(x + hash(x, y, 30 + i), y + hash(x, y, 40 + i));
+        if (hash(x, y, 50 + i) > 0.4) {
+          poly(
+            ctx,
+            [
+              [px - 2, py - 1],
+              [px + 1.5, py - 1.8],
+              [px + 2.5, py + 0.5],
+              [px - 1, py + 1.2],
+            ],
+            palette.paper,
+          );
+        } else {
+          oval(ctx, px, py, 1.6, 1, palette.rust);
+        }
+      }
+      // Rubbish piled where the pavement meets the plots beside it.
+      for (const [dx, dy] of sides) {
+        if (isPath(x + dx, y + dy) || hash(x, y, 60 + dx * 2 + dy) > 0.45) continue;
+        const bx = x + 0.5 + dx * 0.32;
+        const by = y + 0.5 + dy * 0.32;
+        const n = 2 + Math.floor(hash(x, y, 70 + dx + dy * 3) * 3);
+        for (let i = 0; i < n; i++) {
+          const s = (i / Math.max(1, n - 1) - 0.5) * 0.6;
+          const p = at(bx + dy * s, by + dx * s, i === 1 ? 3 : 0);
+          if (hash(x + i, y, 80) > 0.75) {
+            box(
+              ctx,
+              bx + dy * s - 0.1,
+              by + dx * s - 0.1,
+              0.2,
+              0.2,
+              0,
+              4,
+              palette.cardboardLight,
+              palette.cardboard,
+              palette.cardboardShade,
+            );
+          } else {
+            binBag(
+              ctx,
+              p,
+              2.8 + hash(x, y + i, 81),
+              palette.bags[(x + y + i) % palette.bags.length],
+            );
+          }
+        }
+      }
+    }
+  }
 }
 
 function cityBlock(ctx: Ctx, x: number, y: number, seed: number) {
@@ -409,7 +495,7 @@ export function drawFrontHedge(ctx: Ctx, map: MidwayMap) {
   hedge(ctx, { x: map.avenueX + 2, y: h, w: map.width - map.avenueX - 3, h: 1 });
 }
 
-// ── Round things: tents and the big top ───────────────────────────────────
+// ── Striped canopies ──────────────────────────────────────────────────────
 
 interface Stripes {
   a: string;
@@ -418,46 +504,15 @@ interface Stripes {
   bShade: string;
 }
 
-const RED: Stripes = {
-  a: palette.red,
-  aShade: palette.redShade,
-  b: palette.cream,
-  bShade: palette.creamShade,
-};
-const GOLD: Stripes = {
-  a: palette.gold,
-  aShade: palette.goldShade,
-  b: palette.cream,
-  bShade: palette.creamShade,
-};
 const BLUE: Stripes = {
   a: palette.blue,
   aShade: palette.blueShade,
   b: palette.cream,
   bShade: palette.creamShade,
 };
-const TENT_COLORS = [GOLD, BLUE, BLUE, RED] as const;
 
 function rimPoint(c: Pt, r: number, angle: number, z: number): Pt {
   return [c[0] + Math.cos(angle) * r * ISO_RX, c[1] + Math.sin(angle) * r * ISO_RY - z];
-}
-
-/** The front half of a striped cylinder. */
-function cylinder(ctx: Ctx, c: Pt, r: number, z: number, h: number, colors: Stripes, count = 16) {
-  for (let k = 0; k < count; k++) {
-    const a0 = Math.max(0, (k / count) * Math.PI * 2);
-    const a1 = Math.min(Math.PI, ((k + 1) / count) * Math.PI * 2);
-    if (a1 <= a0) continue;
-    const points: Pt[] = [];
-    for (let i = 0; i <= 4; i++) points.push(rimPoint(c, r, lerp(a0, a1, i / 4), z));
-    for (let i = 4; i >= 0; i--) points.push(rimPoint(c, r, lerp(a0, a1, i / 4), z + h));
-    const shade = (a0 + a1) / 2 < Math.PI * 0.35;
-    poly(
-      ctx,
-      points,
-      k % 2 === 0 ? (shade ? colors.aShade : colors.a) : shade ? colors.bShade : colors.b,
-    );
-  }
 }
 
 /** A striped, slightly domed cone roof. `turn` spins the stripes. */
@@ -499,94 +554,431 @@ function dome(
   }
 }
 
-/** Scallops round the front of a circle. */
-function scallopRing(
-  ctx: Ctx,
-  c: Pt,
-  r: number,
-  z: number,
-  count: number,
-  depth: number,
-  colors: readonly string[],
-) {
-  for (let k = 0; k < count; k++) {
-    const a0 = (k / count) * Math.PI;
-    const a1 = ((k + 1) / count) * Math.PI;
-    const p0 = rimPoint(c, r, a0, z);
-    const p1 = rimPoint(c, r, a1, z);
-    const m = rimPoint(c, r * 1.02, (a0 + a1) / 2, z - depth * 2);
-    ctx.fillStyle = colors[k % colors.length];
-    ctx.beginPath();
-    ctx.moveTo(p0[0], p0[1]);
-    ctx.quadraticCurveTo(m[0], m[1], p1[0], p1[1]);
-    ctx.closePath();
-    ctx.fill();
-  }
-}
-
-function ringFlags(ctx: Ctx, c: Pt, r: number, z: number, t: number, count = 14) {
-  const points: Pt[] = [];
-  for (let i = 0; i <= count; i++) {
-    const angle = 0.08 + (i / count) * (Math.PI - 0.16);
-    points.push(rimPoint(c, r, angle, z));
-  }
-  flags(ctx, points, t, 3.5);
-}
-
 function knob(ctx: Ctx, x: number, y: number) {
   oval(ctx, x, y, 3, 3, palette.gold);
   oval(ctx, x - 1, y - 1, 1.2, 1.2, palette.cream);
 }
 
-function roundTent(
-  ctx: Ctx,
-  cx: number,
-  cy: number,
-  r: number,
-  wall: number,
-  roof: number,
-  colors: Stripes,
-  t: number,
-  flagColor: string = palette.gold,
-) {
-  const c = at(cx, cy);
-  oval(ctx, c[0] + 8, c[1] + 4, r * ISO_RX * 1.15, r * ISO_RY * 1.15, palette.shadow);
-  cylinder(ctx, c, r, 0, wall, colors);
-  // The door, with its curtains tied back.
-  const door: Pt[] = [];
-  for (let i = 0; i <= 6; i++)
-    door.push(rimPoint(c, r, lerp(Math.PI / 2 - 0.24, Math.PI / 2 + 0.24, i / 6), 0));
-  const top = rimPoint(c, r, Math.PI / 2, wall * 0.85);
+// ── Junk: garbage heaps and police spinners ───────────────────────────────
+
+/** A bin bag, tied at the top, sitting on screen point `p`. */
+function binBag(ctx: Ctx, p: Pt, size: number, color: string) {
+  oval(ctx, p[0], p[1] - size * 0.7, size * 1.2, size, color);
+  oval(ctx, p[0] - size * 0.4, p[1] - size * 1.1, size * 0.4, size * 0.3, palette.bagShine);
   poly(
     ctx,
-    [...door, [door[6][0], top[1] + 6], [top[0], top[1]], [door[0][0], top[1] + 6]],
-    palette.opening,
+    [
+      [p[0] - size * 0.35, p[1] - size * 1.75],
+      [p[0] + size * 0.35, p[1] - size * 1.75],
+      [p[0], p[1] - size * 1.45],
+    ],
+    color,
   );
-  stroke(ctx, [door[0], [door[0][0] + 2, top[1] + 8], [top[0], top[1]]], palette.gold, 2);
-  stroke(ctx, [door[6], [door[6][0] - 2, top[1] + 8], [top[0], top[1]]], palette.gold, 2);
-
-  scallopRing(ctx, c, r * 1.02, wall, 10, 3, [colors.a, colors.b]);
-  dome(ctx, c, r * 1.12, wall, roof, colors);
-  scallopRing(ctx, c, r * 1.12, wall, 12, 4, [colors.a, colors.b]);
-  ringFlags(ctx, c, r * 1.05, wall + 2, t);
-  const apex = c[1] - wall - roof;
-  knob(ctx, c[0], apex);
-  flag(ctx, c[0], apex - 2, t, flagColor);
 }
 
-function bigTop(ctx: Ctx, prop: Prop, t: number) {
+function drum(ctx: Ctx, p: Pt) {
+  oval(ctx, p[0], p[1], 5, 2.5, palette.rustShade);
+  ctx.fillStyle = palette.rust;
+  ctx.fillRect(p[0] - 5, p[1] - 12, 10, 12);
+  ctx.fillStyle = palette.rustShade;
+  ctx.fillRect(p[0] - 5, p[1] - 8, 10, 1.2);
+  ctx.fillRect(p[0] - 5, p[1] - 4, 10, 1.2);
+  oval(ctx, p[0], p[1] - 12, 5, 2.5, palette.rustLight);
+}
+
+function tyre(ctx: Ctx, p: Pt) {
+  oval(ctx, p[0], p[1] - 2, 6, 3.2, palette.tyre);
+  oval(ctx, p[0], p[1] - 2.4, 2.6, 1.2, palette.bagBlack);
+}
+
+const NEON_SIGNS = ['HOTEL', 'BAR', 'NOODLE', 'ATARI', 'TDK'] as const;
+
+/** A broken neon sign thrown on the heap, still flickering. */
+function brokenSign(ctx: Ctx, p: Pt, variant: number, t: number) {
+  const text = NEON_SIGNS[variant % NEON_SIGNS.length];
+  const color = variant % 2 === 0 ? palette.pink : palette.sky2;
+  ctx.save();
+  ctx.translate(p[0], p[1]);
+  ctx.rotate(variant % 2 === 0 ? -0.25 : 0.2);
+  ctx.fillStyle = palette.windowDark;
+  ctx.beginPath();
+  ctx.roundRect(-16, -14, 32, 12, 2);
+  ctx.fill();
+  // Mostly dark, buzzing back on now and then.
+  if (Math.sin(t * 7 + variant * 2) > 0.3 || Math.sin(t * 31 + variant) > 0.9) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.font = canvasFont('small', 'bold');
+    ctx.fillStyle = color;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.scale(0.5, 0.5);
+    ctx.fillText(text, 0, -15, 56);
+  }
+  ctx.restore();
+}
+
+/**
+ * A heap of the city's rubbish where a tent once stood: bin bags, sodden
+ * boxes, rusting drums and old tyres, piled highest in the middle, with a
+ * dead neon sign on top. `variant` shuffles how it lies.
+ */
+function garbagePile(ctx: Ctx, prop: Prop, t: number) {
+  const random = seededRandom(prop.variant * 7919 + prop.x * 31 + prop.y);
   const cx = prop.x + prop.w / 2;
   const cy = prop.y + prop.h / 2;
-  roundTent(ctx, cx, cy, 1.9, 38, 46, RED, t, palette.red);
+  const rx = prop.w / 2 - 0.3;
+  const ry = prop.h / 2 - 0.3;
+  const peak = 18 + Math.min(prop.w, prop.h) * 4;
+
+  // A dark, wet spill round the heap, and the heap itself in layers of bags.
+  poly(
+    ctx,
+    rectPoints({ x: prop.x + 0.15, y: prop.y + 0.15, w: prop.w - 0.3, h: prop.h - 0.3 }),
+    palette.shadow,
+  );
   const c = at(cx, cy);
-  // A second ring of bunting, and gold lights round the wall.
-  ringFlags(ctx, c, 1.5, 38 + 22, t, 12);
-  for (let i = 0; i < 9; i++) {
-    const angle = 0.2 + (i / 8) * (Math.PI - 0.4);
-    const p = rimPoint(c, 1.92, angle, 10);
-    oval(ctx, p[0], p[1], 1.4, 1.4, Math.sin(t * 4 + i) > 0 ? palette.gold : palette.cream);
+  const layers = 6;
+  for (let i = 0; i < layers; i++) {
+    const s = 1 - i / layers;
+    oval(
+      ctx,
+      c[0],
+      c[1] - (peak * i) / layers,
+      ((rx + ry) / 2) * ISO_RX * s,
+      ((rx + ry) / 2) * ISO_RY * s,
+      i % 2 === 0 ? palette.bagBlack : palette.bagShade,
+    );
+  }
+
+  // Loose rubbish on the surface, drawn back to front.
+  const kinds = ['bag', 'bag', 'bag', 'bag', 'box', 'box', 'drum', 'tyre'] as const;
+  const items: { x: number; y: number; z: number; kind: (typeof kinds)[number]; n: number }[] = [];
+  const count = Math.round(prop.w * prop.h * 3);
+  while (items.length < count) {
+    const u = random() * 2 - 1;
+    const v = random() * 2 - 1;
+    const r = Math.hypot(u, v);
+    if (r > 1) continue;
+    items.push({
+      x: cx + u * rx * 0.7,
+      y: cy + v * ry * 0.7,
+      z: peak * (1 - r) * 0.85,
+      kind: kinds[Math.floor(random() * kinds.length)],
+      n: items.length,
+    });
+  }
+  items.sort((a, b) => a.x + a.y - (b.x + b.y));
+  for (const item of items) {
+    const p = at(item.x, item.y, item.z);
+    switch (item.kind) {
+      case 'bag':
+        binBag(ctx, p, 4 + (item.n % 3), palette.bags[item.n % palette.bags.length]);
+        break;
+      case 'box':
+        box(
+          ctx,
+          item.x - 0.15,
+          item.y - 0.15,
+          0.3,
+          0.3,
+          item.z,
+          7,
+          palette.cardboardLight,
+          palette.cardboard,
+          palette.cardboardShade,
+        );
+        break;
+      case 'drum':
+        drum(ctx, p);
+        break;
+      case 'tyre':
+        tyre(ctx, p);
+        tyre(ctx, [p[0], p[1] - 3]);
+        break;
+    }
+  }
+  brokenSign(ctx, at(cx + rx * 0.3, cy + ry * 0.3, peak * 0.6), prop.variant, t);
+
+  // Bags spilling off the heap onto the ground in front.
+  for (let i = 0; i < 4; i++) {
+    const p = at(cx + rx * (0.6 + i * 0.1), cy + ry * (0.9 - i * 0.45));
+    binBag(ctx, p, 4.5, palette.bags[(i + prop.variant) % palette.bags.length]);
   }
 }
+
+/** How high a hovering spinner floats above its pad. */
+const SPINNER_HOVER = 18;
+
+/**
+ * A police spinner, the flying car from Blade Runner: a dark wedge of a body
+ * with a glass canopy, POLICE down the side, a flashing light bar on the roof
+ * and thrusters glowing underneath. Variant 0 hovers over a landing pad; the
+ * others sit parked on the ground.
+ */
+function spinner(ctx: Ctx, prop: Prop, t: number) {
+  const hovering = prop.variant % 2 === 0;
+  const length = Math.min(prop.w - 0.8, 2.6);
+  const width = Math.min(prop.h - 0.8, 1.1);
+  const x0 = prop.x + (prop.w - length) / 2 - 0.2;
+  const y0 = prop.y + (prop.h - width) / 2;
+  const x1 = x0 + length;
+  const y1 = y0 + width;
+  const ym = (y0 + y1) / 2;
+  const z = hovering ? SPINNER_HOVER + Math.sin(t * 1.6 + prop.x) * 2.5 : 3;
+  const flash = Math.floor(t * 6) % 2 === 0;
+
+  if (hovering) {
+    // The landing pad, its edge lights chasing round.
+    const pad = { x: prop.x + 0.25, y: prop.y + 0.25, w: prop.w - 0.5, h: prop.h - 0.5 };
+    poly(ctx, rectPoints(pad), palette.concreteShade);
+    poly(
+      ctx,
+      rectPoints({ x: pad.x + 0.3, y: pad.y + 0.3, w: pad.w - 0.6, h: pad.h - 0.6 }),
+      palette.concrete,
+    );
+    const edge = rectPoints({ x: pad.x + 0.15, y: pad.y + 0.15, w: pad.w - 0.3, h: pad.h - 0.3 });
+    for (let side = 0; side < 4; side++) {
+      const [a, b] = [edge[side], edge[(side + 1) % 4]];
+      for (let i = 0; i < 4; i++) {
+        const s = (i + 0.5) / 4;
+        const on = Math.floor(t * 4) % 4 === i;
+        oval(
+          ctx,
+          lerp(a[0], b[0], s),
+          lerp(a[1], b[1], s),
+          1.4,
+          0.8,
+          on ? palette.gold : palette.goldShade,
+        );
+      }
+    }
+  } else {
+    // Landing skids.
+    for (const sy of [y0 + 0.15, y1 - 0.15])
+      box(
+        ctx,
+        x0 + 0.3,
+        sy - 0.04,
+        length - 0.6,
+        0.08,
+        0,
+        3,
+        palette.metal,
+        palette.metalShade,
+        palette.metalShade,
+      );
+  }
+
+  // Its shadow on the ground, smaller the higher it floats.
+  const spread = hovering ? 0.15 : 0;
+  poly(
+    ctx,
+    rectPoints({
+      x: x0 + spread,
+      y: y0 + spread,
+      w: length + 0.4 - spread * 2,
+      h: width - spread * 2,
+    }),
+    palette.shadow,
+  );
+
+  // Thrusters glowing underneath.
+  if (hovering) {
+    ctx.globalAlpha *= 0.45;
+    for (const tx of [x0 + 0.4, x1 - 0.3]) {
+      const p = at(tx, ym, z * 0.5);
+      ctx.fillStyle = palette.sky2;
+      ctx.beginPath();
+      ctx.ellipse(p[0], p[1], 7, z * 0.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha /= 0.45;
+  }
+
+  // The hull, and the sloping nose pointing down the avenue.
+  box(
+    ctx,
+    x0,
+    y0,
+    length,
+    width,
+    z,
+    8,
+    palette.spinnerLight,
+    palette.spinner,
+    palette.spinnerShade,
+  );
+  const nose = x1 + 0.5;
+  poly(
+    ctx,
+    [at(x1, y1, z), at(nose, y1 - 0.15, z + 1), at(nose, y1 - 0.15, z + 4), at(x1, y1, z + 8)],
+    palette.spinner,
+  );
+  poly(
+    ctx,
+    [
+      at(nose, y1 - 0.15, z + 1),
+      at(nose, y0 + 0.15, z + 1),
+      at(nose, y0 + 0.15, z + 4),
+      at(nose, y1 - 0.15, z + 4),
+    ],
+    palette.spinnerShade,
+  );
+  poly(
+    ctx,
+    [at(x1, y0, z + 8), at(x1, y1, z + 8), at(nose, y1 - 0.15, z + 4), at(nose, y0 + 0.15, z + 4)],
+    palette.spinnerLight,
+  );
+
+  // A white stripe and POLICE down the side.
+  poly(
+    ctx,
+    [at(x0, y1, z + 2.5), at(x1, y1, z + 2.5), at(x1, y1, z + 4), at(x0, y1, z + 4)],
+    palette.cream,
+  );
+  onPlane(ctx, at(x0 + length * 0.55, y1, z + 6), () => {
+    ctx.font = canvasFont('small', 'bold');
+    ctx.fillStyle = palette.white;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.scale(0.32, 0.32);
+    ctx.fillText('POLICE', 0, 0);
+  });
+
+  // The canopy, with its windscreen sloping down to the nose.
+  const cabin0 = x0 + 0.45;
+  const cabin1 = cabin0 + length * 0.42;
+  box(
+    ctx,
+    cabin0,
+    y0 + 0.15,
+    cabin1 - cabin0,
+    width - 0.3,
+    z + 8,
+    7,
+    palette.glassLight,
+    palette.glass,
+    palette.glassShade,
+  );
+  poly(
+    ctx,
+    [
+      at(cabin1, y0 + 0.15, z + 15),
+      at(cabin1, y1 - 0.15, z + 15),
+      at(cabin1 + 0.45, y1 - 0.15, z + 8),
+      at(cabin1 + 0.45, y0 + 0.15, z + 8),
+    ],
+    palette.glassLight,
+  );
+  // The tail fin.
+  box(
+    ctx,
+    x0,
+    ym - 0.05,
+    0.35,
+    0.1,
+    z + 8,
+    6,
+    palette.spinnerLight,
+    palette.spinner,
+    palette.spinnerShade,
+  );
+
+  // The light bar, flashing red and blue, and running lights fore and aft.
+  const bar = cabin0 + (cabin1 - cabin0) / 2 - 0.1;
+  box(
+    ctx,
+    bar,
+    y0 + 0.2,
+    0.2,
+    (width - 0.4) / 2,
+    z + 15,
+    2,
+    flash ? palette.red : palette.redShade,
+    palette.redShade,
+    palette.redShade,
+  );
+  box(
+    ctx,
+    bar,
+    ym,
+    0.2,
+    (width - 0.4) / 2,
+    z + 15,
+    2,
+    flash ? palette.blueShade : palette.blue,
+    palette.blueShade,
+    palette.blueShade,
+  );
+  const beacon = at(bar + 0.1, ym, z + 17);
+  ctx.globalAlpha *= 0.3;
+  oval(ctx, beacon[0], beacon[1], 14, 8, flash ? palette.red : palette.blue);
+  ctx.globalAlpha /= 0.3;
+  const head = at(nose, ym, z + 3);
+  oval(ctx, head[0], head[1], 1.6, 1.6, palette.gold);
+  const tail = at(x0, y1 - 0.1, z + 5);
+  oval(ctx, tail[0], tail[1], 1.4, 1.4, palette.red);
+}
+
+/**
+ * A police spinner seen side on, far off over the city: a dark wedge with a
+ * searchlight sweeping down and its light bar blinking. `dir` is 1 flying
+ * right and -1 flying left.
+ */
+export function drawFlyingSpinner(
+  ctx: Ctx,
+  x: number,
+  y: number,
+  size: number,
+  dir: number,
+  t: number,
+) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(size * dir, size);
+  ctx.globalAlpha *= 0.12;
+  poly(
+    ctx,
+    [
+      [10, 2],
+      [70, 60],
+      [30, 60],
+    ],
+    palette.cream,
+  );
+  ctx.globalAlpha /= 0.12;
+  poly(
+    ctx,
+    [
+      [-14, 0],
+      [-10, -4],
+      [6, -4],
+      [14, 1],
+      [12, 3],
+      [-12, 3],
+    ],
+    palette.spinner,
+  );
+  poly(
+    ctx,
+    [
+      [-6, -4],
+      [-3, -8],
+      [4, -8],
+      [7, -4],
+    ],
+    palette.glass,
+  );
+  const flash = Math.floor(t * 5 + x) % 2 === 0;
+  oval(ctx, 0, -9, 1.5, 1, flash ? palette.red : palette.blue);
+  oval(ctx, 13, 1, 1, 1, palette.gold);
+  oval(ctx, -13, 1, 0.9, 0.9, palette.red);
+  ctx.restore();
+}
+
+// ── Buildings ─────────────────────────────────────────────────────────────
 
 /**
  * Rows of small windows up one face of a building, from ground point `a` to
@@ -699,95 +1091,6 @@ function tower(ctx: Ctx, prop: Prop, t: number) {
 }
 
 // ── Square things ─────────────────────────────────────────────────────────
-
-/** A tent with a ridged roof running along the x axis. */
-function peakedTent(ctx: Ctx, prop: Prop, t: number) {
-  const colors = prop.variant % 2 === 0 ? BLUE : RED;
-  const x0 = prop.x + 0.2;
-  const x1 = prop.x + prop.w - 0.2;
-  const y0 = prop.y + 0.25;
-  const y1 = prop.y + prop.h - 0.25;
-  const ym = (y0 + y1) / 2;
-  const wall = 24;
-  const roof = 26;
-  const eave = 0.18;
-
-  poly(ctx, rectPoints({ x: x0 + 0.3, y: y0 + 0.3, w: x1 - x0, h: y1 - y0 }), palette.shadow);
-  // The back of the roof, mostly hidden behind the front.
-  poly(
-    ctx,
-    [
-      at(x0 - 0.1, y0 - eave, wall - 3),
-      at(x1 + 0.1, y0 - eave, wall - 3),
-      at(x1 + 0.1, ym, wall + roof),
-      at(x0 - 0.1, ym, wall + roof),
-    ],
-    colors.aShade,
-  );
-
-  // The gable end, striped up to the roof line.
-  const strips = 10;
-  const half = (y1 - y0) / 2;
-  const height = (y: number) => wall + roof * (1 - Math.abs(y - ym) / half);
-  for (let i = 0; i < strips; i++) {
-    const ya = lerp(y1, y0, i / strips);
-    const yb = lerp(y1, y0, (i + 1) / strips);
-    const points: Pt[] = [at(x1, ya, 0), at(x1, yb, 0), at(x1, yb, height(yb))];
-    if ((ya - ym) * (yb - ym) < 0) points.push(at(x1, ym, height(ym)));
-    points.push(at(x1, ya, height(ya)));
-    poly(ctx, points, i % 2 === 0 ? colors.aShade : colors.bShade);
-  }
-  stripedWall(ctx, { x: x0, y: y1 }, { x: x1, y: y1 }, 0, wall, 14, [colors.a, colors.b]);
-  // The entrance, on the gable end.
-  const door = [
-    at(x1, ym + 0.35, 0),
-    at(x1, ym - 0.35, 0),
-    at(x1, ym - 0.2, wall * 0.8),
-    at(x1, ym, wall * 0.95),
-    at(x1, ym + 0.2, wall * 0.8),
-  ];
-  poly(ctx, door, palette.opening);
-  stroke(ctx, [door[0], door[4], door[3]], palette.gold, 1.6);
-  stroke(ctx, [door[1], door[2], door[3]], palette.gold, 1.6);
-
-  // The front of the roof.
-  const roofStrips = 12;
-  for (let i = 0; i < roofStrips; i++) {
-    const xa = lerp(x0 - 0.1, x1 + 0.1, i / roofStrips);
-    const xb = lerp(x0 - 0.1, x1 + 0.1, (i + 1) / roofStrips);
-    poly(
-      ctx,
-      [
-        at(xa, y1 + eave, wall - 3),
-        at(xb, y1 + eave, wall - 3),
-        at(xb, ym, wall + roof),
-        at(xa, ym, wall + roof),
-      ],
-      i % 2 === 0 ? colors.a : colors.b,
-    );
-  }
-  poly(
-    ctx,
-    [
-      at(x1 + 0.1, y1 + eave, wall - 3),
-      at(x1 + 0.1, ym, wall + roof),
-      at(x1 + 0.1, ym, wall + roof - 2),
-      at(x1 + 0.1, y1 + eave, wall - 5),
-    ],
-    colors.aShade,
-  );
-  scallops(ctx, { x: x0 - 0.1, y: y1 + eave }, { x: x1 + 0.1, y: y1 + eave }, wall - 3, 12, 3, [
-    colors.a,
-    colors.b,
-  ]);
-  const eaveLine: Pt[] = [];
-  for (let i = 0; i <= 16; i++) eaveLine.push(at(lerp(x0, x1, i / 16), y1 + eave, wall - 7));
-  flags(ctx, eaveLine, t, 3.5, prop.x);
-  const ridgeFront = at(x1 + 0.1, ym, wall + roof);
-  const ridgeBack = at(x0 - 0.1, ym, wall + roof);
-  flag(ctx, ridgeBack[0], ridgeBack[1], t, palette.gold);
-  flag(ctx, ridgeFront[0], ridgeFront[1], t + 1, palette.red);
-}
 
 function wheel(ctx: Ctx, x: number, y: number, r: number) {
   oval(ctx, x, y, r, r, palette.woodDark);
@@ -1615,9 +1918,8 @@ export function boothBounds(slot: BoothSlot): Box {
 }
 
 const PROP_HEIGHTS: Record<Prop['kind'], number> = {
-  'big-top': 100,
-  'round-tent': 80,
-  'peaked-tent': 56,
+  'garbage-pile': 60,
+  spinner: SPINNER_HOVER + 50,
   'ferris-wheel': 150,
   tower: TOWER_BASE + TOWER_TOP + 30,
   wagon: 38,
@@ -1788,28 +2090,63 @@ export function drawFloaters(ctx: Ctx, floaters: readonly Floater[]) {
   ctx.globalAlpha = 1;
 }
 
+// ── The rain ──────────────────────────────────────────────────────────────
+
+/** Streaks of rain per square screen pixel. */
+const RAIN_DENSITY = 1 / 2600;
+const RAIN_SLANT = 0.18;
+
+/**
+ * Rain falling over the whole view, in screen pixels: long faint streaks,
+ * and splashes rippling on the ground below `horizon`.
+ */
+export function drawRain(ctx: Ctx, width: number, height: number, horizon: number, t: number) {
+  const count = Math.min(600, Math.round(width * height * RAIN_DENSITY));
+  const span = width + height * RAIN_SLANT;
+  ctx.lineWidth = 1;
+  ctx.lineCap = 'butt';
+  for (const [layer, color, length, speed] of [
+    [0, palette.rainFar, 10, 420],
+    [1, palette.rain, 18, 700],
+  ] as const) {
+    ctx.strokeStyle = color;
+    ctx.beginPath();
+    for (let i = layer; i < count; i += 2) {
+      const fall = speed * (0.85 + hash(i, 1) * 0.3);
+      const y = ((hash(i, 2) * (height + length) + t * fall) % (height + length)) - length;
+      const x = hash(i, 3) * span - y * RAIN_SLANT;
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - length * RAIN_SLANT, y + length);
+    }
+    ctx.stroke();
+  }
+
+  const top = Math.max(0, horizon);
+  if (top >= height) return;
+  ctx.strokeStyle = palette.rain;
+  ctx.beginPath();
+  for (let i = 0; i < count / 4; i++) {
+    const phase = (t * 1.5 + hash(i, 4)) % 1;
+    if (phase > 0.3) continue;
+    // Each splash lands somewhere new every time round.
+    const round = Math.floor(t * 1.5 + hash(i, 4));
+    const x = hash(i, round, 5) * width;
+    const y = top + hash(i, round, 6) * (height - top);
+    const r = 1 + phase * 10;
+    ctx.moveTo(x + r, y);
+    ctx.ellipse(x, y, r, r * 0.4, 0, 0, Math.PI * 2);
+  }
+  ctx.stroke();
+}
+
 // ── Everything else ───────────────────────────────────────────────────────
 
 export function drawProp(ctx: Ctx, prop: Prop, t: number) {
   switch (prop.kind) {
-    case 'big-top':
-      return bigTop(ctx, prop, t);
-    case 'round-tent': {
-      const colors = TENT_COLORS[prop.variant % TENT_COLORS.length];
-      return roundTent(
-        ctx,
-        prop.x + prop.w / 2,
-        prop.y + prop.h / 2,
-        1.55,
-        30,
-        34,
-        colors,
-        t,
-        prop.variant % 2 ? palette.blue : palette.gold,
-      );
-    }
-    case 'peaked-tent':
-      return peakedTent(ctx, prop, t);
+    case 'garbage-pile':
+      return garbagePile(ctx, prop, t);
+    case 'spinner':
+      return spinner(ctx, prop, t);
     case 'ferris-wheel':
       return ferrisWheel(ctx, prop, t);
     case 'tower':

@@ -4,8 +4,8 @@ const { colors } = theme;
 
 /**
  * The midway map's palette: a Blade Runner night, with a smog sky lit orange at
- * the horizon, wet asphalt for grass, concrete towers and neon on the tents.
- * Tent pinks, pale cyans and ambers come from the carnival theme; the sky,
+ * the horizon, wet asphalt for grass, concrete towers, rain, heaps of garbage
+ * and police spinners. Neon pinks, pale cyans and ambers come from the carnival theme; the sky,
  * ground, paths, buildings and other scenery shades only the map uses live here. The keys keep their
  * daytime names (grass, hedge, cloud) so the drawing code stays the same.
  */
@@ -57,6 +57,28 @@ export const palette = {
   closed: '#4d4a63',
   closedShade: '#3a374d',
   white: '#ffffff',
+
+  rain: 'rgba(196, 226, 255, 0.35)',
+  rainFar: 'rgba(160, 190, 230, 0.18)',
+  puddle: '#2a3047',
+  paper: '#a9a79c',
+  bagBlack: '#121419',
+  bagShade: '#1b1e26',
+  bagShine: '#3c4254',
+  bags: ['#121419', '#22302a', '#1d2436', '#2b2730'],
+  cardboard: '#6b5440',
+  cardboardLight: '#836a52',
+  cardboardShade: '#4d3b2c',
+  rust: '#7a3b22',
+  rustLight: '#94502f',
+  rustShade: '#552814',
+  tyre: '#0d0e12',
+  spinner: '#1f2638',
+  spinnerLight: '#36405a',
+  spinnerShade: '#141927',
+  glass: '#2d4a63',
+  glassLight: '#5b84a3',
+  glassShade: '#1f3447',
 
   skins: ['#f1c27d', '#c68642', '#8d5524', '#e0ac69', '#ffdbac'],
   hairs: ['#3b2219', '#1b1035', '#a55728', '#e6c35c', '#6b4429'],
