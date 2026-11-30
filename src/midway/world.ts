@@ -40,7 +40,7 @@ export type PropKind =
   | 'round-tent'
   | 'peaked-tent'
   | 'ferris-wheel'
-  | 'carousel'
+  | 'tower'
   | 'wagon'
   | 'cart'
   | 'ticket-booth'
@@ -95,8 +95,8 @@ export function seededRandom(seed: number): () => number {
 /**
  * Lays out the midway for a list of games. Booths line both sides of the
  * avenue, two per row starting by the gate, and the avenue grows as games are
- * added. Slots without a game become "coming soon" booths. Tents, rides and
- * carts fill the space around them.
+ * added. Slots without a game become "coming soon" booths. Tents, rides, a
+ * tower and carts fill the space around them.
  */
 export function layoutMidway(gameIds: readonly string[]): MidwayMap {
   const rows = Math.max(MIN_ROWS, Math.ceil(gameIds.length / 2));
@@ -208,7 +208,8 @@ export function layoutMidway(gameIds: readonly string[]): MidwayMap {
   add('round-tent', 2, entrance, 4, 4, 2);
   add('cart', 7, entrance + 1, 1, 1, 3);
   add('ticket-booth', AVENUE_X - 2, height - 2);
-  add('carousel', 17, entrance, 4, 4);
+  // A concrete tower by the gate, the city crowding in on the fairground.
+  add('tower', 17, entrance, 4, 4);
   add('balloons', 22, entrance + 4);
   add('planter', 15, entrance);
   add('planter', 1, height - 2);

@@ -4,9 +4,9 @@ const { colors } = theme;
 
 /**
  * The midway map's palette: a Blade Runner night, with a smog sky lit orange at
- * the horizon, wet asphalt for grass and neon on the tents. Tent pinks, pale
- * cyans and ambers come from the carnival theme; the sky, ground, paths and
- * other scenery shades only the map uses live here. The keys keep their
+ * the horizon, wet asphalt for grass, concrete towers and neon on the tents.
+ * Tent pinks, pale cyans and ambers come from the carnival theme; the sky,
+ * ground, paths, buildings and other scenery shades only the map uses live here. The keys keep their
  * daytime names (grass, hedge, cloud) so the drawing code stays the same.
  */
 export const palette = {
@@ -26,6 +26,13 @@ export const palette = {
   hedgeDark: '#20232e',
   hedgeLight: '#3f4558',
   shadow: 'rgba(0, 0, 0, 0.4)',
+
+  concrete: '#454a5a',
+  concreteLight: '#5a6073',
+  concreteShade: '#30333f',
+  skylineFar: '#2a2233',
+  skylineNear: '#15141f',
+  windowDark: '#11121b',
 
   red: colors.stripeA,
   redShade: '#b81d50',

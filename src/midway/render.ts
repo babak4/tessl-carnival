@@ -262,6 +262,65 @@ export function drawField(ctx: Ctx, view: Box) {
   ctx.fillRect(view.left, HORIZON + 6, view.right - view.left, Math.max(0, view.bottom - HORIZON));
 }
 
+/** Where the Tyrell-style pyramid stands on the skyline, in world pixels. */
+const PYRAMID_X = 150;
+
+/**
+ * The city on the horizon: rows of tall towers fading into the smog, and a
+ * stepped pyramid glowing behind them. Drawn behind the field.
+ */
+export function drawSkyline(ctx: Ctx, view: Box, t: number) {
+  const base = HORIZON + 6;
+  const lights: Record<string, number[]> = {};
+  const light = (color: string, x: number, y: number) => (lights[color] ??= []).push(x, y);
+
+  // The pyramid: stacked tiers, each a little narrower, with lit bands.
+  if (PYRAMID_X + 130 > view.left && PYRAMID_X - 130 < view.right) {
+    const tiers = 9;
+    for (let i = 0; i < tiers; i++) {
+      const half = 130 - i * 13;
+      const y = base - (i + 1) * 15;
+      ctx.fillStyle = i % 2 ? palette.skylineFar : palette.skylineNear;
+      ctx.fillRect(PYRAMID_X - half, y, half * 2, 15);
+      for (let x = PYRAMID_X - half + 4; x < PYRAMID_X + half - 4; x += 5) {
+        if (hash(Math.round(x), i, 11) > 0.6) light(palette.goldShade, x, y + 6);
+      }
+    }
+  }
+
+  // Two rows of towers: a far one in the smog, and a darker near one.
+  const rows = [
+    { step: 34, tall: 150, color: palette.skylineFar, salt: 1 },
+    { step: 26, tall: 100, color: palette.skylineNear, salt: 2 },
+  ];
+  for (const { step, tall, color, salt } of rows) {
+    for (let k = Math.floor(view.left / step) - 1; k * step < view.right + step; k++) {
+      const width = step * (0.55 + hash(k, salt) * 0.4);
+      const height = tall * (0.3 + hash(k, salt, 1) * 0.7);
+      const x = k * step + hash(k, salt, 2) * (step - width);
+      ctx.fillStyle = color;
+      ctx.fillRect(x, base - height, width, height);
+      for (let wy = base - height + 5; wy < base - 4; wy += 6) {
+        for (let wx = x + 3; wx < x + width - 3; wx += 5) {
+          const r = hash(Math.round(wx), Math.round(wy), salt);
+          if (r > 0.9) light(palette.gold, wx, wy);
+          else if (r > 0.86) light(palette.sky2, wx, wy);
+        }
+      }
+      // Warning lights on the tallest.
+      if (height > tall * 0.8 && Math.sin(t * 2 + k) > 0)
+        light(palette.red, x + width / 2, base - height - 2);
+    }
+  }
+
+  for (const [color, points] of Object.entries(lights)) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    for (let i = 0; i < points.length; i += 2) ctx.rect(points[i], points[i + 1], 1.5, 2);
+    ctx.fill();
+  }
+}
+
 /**
  * The most pixels the ground layer may use. Safari refuses canvases over
  * 16,777,216 pixels, and a long midway on a sharp screen would pass that.
@@ -275,7 +334,7 @@ export interface GroundLayer {
 }
 
 /**
- * Draws the parts of the ground that never change (the grass, paths, trees
+ * Draws the parts of the ground that never change (the grass, paths, city blocks
  * and the hedge's back two sides) once, onto an off-screen canvas covering
  * groundBounds(map). It uses `scale` device pixels per world pixel, or less
  * when that would make the canvas too big, so its size stays bounded however
@@ -311,31 +370,20 @@ export function drawGroundLayer(map: MidwayMap, wanted: number): GroundLayer {
   }
   ctx.stroke();
 
-  // Trees out in the field behind the midway.
-  for (let i = 0; i < map.width; i += 2) tree(ctx, i + 0.5 + hash(i, 1) * 0.6, -1.4 - hash(i, 2));
-  for (let i = 2; i < map.height; i += 2) tree(ctx, -1.4 - hash(1, i), i + 0.5 + hash(2, i) * 0.6);
+  // Concrete blocks crowding in behind the midway.
+  for (let i = 0; i < map.width; i += 2) cityBlock(ctx, i + 0.3 + hash(i, 1) * 0.4, -2.2, i);
+  for (let i = 2; i < map.height; i += 2) cityBlock(ctx, -2.2, i + 0.3 + hash(2, i) * 0.4, -i);
 
   hedge(ctx, { x: 0, y: 0, w: map.width, h: 1 });
   hedge(ctx, { x: 0, y: 0, w: 1, h: map.height });
   return { canvas, scale };
 }
 
-function tree(ctx: Ctx, x: number, y: number) {
-  const [px, py] = at(x, y);
-  oval(ctx, px + 4, py + 1, 12, 5, palette.shadow);
-  poly(
-    ctx,
-    [
-      [px - 1.5, py],
-      [px + 1.5, py],
-      [px + 1.5, py - 12],
-      [px - 1.5, py - 12],
-    ],
-    palette.woodDark,
-  );
-  oval(ctx, px, py - 20, 11, 11, palette.hedgeDark);
-  oval(ctx, px - 2, py - 22, 9, 9, palette.hedge);
-  oval(ctx, px - 4, py - 25, 4, 4, palette.hedgeLight);
+function cityBlock(ctx: Ctx, x: number, y: number, seed: number) {
+  const h = 26 + Math.floor(hash(seed, 3) * 3) * 8;
+  const [px, py] = at(x + 0.7, y + 0.7);
+  oval(ctx, px + 6, py + 1, 16, 6, palette.shadow);
+  building(ctx, x, y, 1.4, 1.4, 0, h, seed * 5);
 }
 
 function hedge(ctx: Ctx, area: Rect) {
@@ -361,7 +409,7 @@ export function drawFrontHedge(ctx: Ctx, map: MidwayMap) {
   hedge(ctx, { x: map.avenueX + 2, y: h, w: map.width - map.avenueX - 3, h: 1 });
 }
 
-// ── Round things: tents, the big top, the carousel ────────────────────────
+// ── Round things: tents and the big top ───────────────────────────────────
 
 interface Stripes {
   a: string;
@@ -540,106 +588,114 @@ function bigTop(ctx: Ctx, prop: Prop, t: number) {
   }
 }
 
-function carousel(ctx: Ctx, prop: Prop, t: number) {
-  const cx = prop.x + prop.w / 2;
-  const cy = prop.y + prop.h / 2;
-  const c = at(cx, cy);
-  const turn = t * 0.5;
-  const r = 1.75;
-  oval(ctx, c[0] + 8, c[1] + 4, r * ISO_RX * 1.1, r * ISO_RY * 1.1, palette.shadow);
-  cylinder(ctx, c, r, 0, 6, RED, 24);
-  oval(ctx, c[0], c[1] - 6, r * ISO_RX, r * ISO_RY, palette.pink);
-  oval(ctx, c[0], c[1] - 6, r * ISO_RX * 0.82, r * ISO_RY * 0.82, palette.pinkShade);
+/**
+ * Rows of small windows up one face of a building, from ground point `a` to
+ * `b`, some lit and some dark. Each lit colour is filled as one path.
+ */
+function windowGrid(ctx: Ctx, a: Point, b: Point, z: number, h: number, seed: number) {
+  const cols = Math.max(1, Math.round(Math.hypot(b.x - a.x, b.y - a.y) / 0.36));
+  const rows = Math.floor((h - 8) / 8);
+  const lit = [palette.gold, palette.sky2, palette.windowDark, palette.windowDark] as const;
+  for (const color of new Set(lit)) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < cols; col++) {
+        if (lit[Math.floor(hash(col, row, seed) * lit.length)] !== color) continue;
+        const s0 = (col + 0.25) / cols;
+        const s1 = (col + 0.75) / cols;
+        const zb = z + 6 + row * 8;
+        const points = [
+          at(lerp(a.x, b.x, s0), lerp(a.y, b.y, s0), zb),
+          at(lerp(a.x, b.x, s1), lerp(a.y, b.y, s1), zb),
+          at(lerp(a.x, b.x, s1), lerp(a.y, b.y, s1), zb + 4),
+          at(lerp(a.x, b.x, s0), lerp(a.y, b.y, s0), zb + 4),
+        ];
+        ctx.moveTo(points[0][0], points[0][1]);
+        for (const [px, py] of points.slice(1)) ctx.lineTo(px, py);
+        ctx.closePath();
+      }
+    }
+    ctx.fill();
+  }
+}
 
-  const roofZ = 46;
-  const horses = Array.from({ length: 8 }, (_, i) => {
-    const angle = turn + (i / 8) * Math.PI * 2;
-    return { i, angle, base: rimPoint(c, r * 0.72, angle, 6) };
+/** A concrete block with windows on the two faces we can see. */
+function building(
+  ctx: Ctx,
+  x: number,
+  y: number,
+  w: number,
+  d: number,
+  z: number,
+  h: number,
+  seed: number,
+) {
+  box(ctx, x, y, w, d, z, h, palette.concreteLight, palette.concrete, palette.concreteShade);
+  windowGrid(ctx, { x, y: y + d }, { x: x + w, y: y + d }, z, h, seed);
+  windowGrid(ctx, { x: x + w, y: y + d }, { x: x + w, y }, z, h, seed + 1);
+}
+
+const TOWER_BASE = 120;
+const TOWER_TOP = 56;
+
+/**
+ * A stepped concrete megablock, after the towers of Blade Runner's Los
+ * Angeles: lit windows, a vertical neon sign and a blinking light on the mast.
+ */
+function tower(ctx: Ctx, prop: Prop, t: number) {
+  const x0 = prop.x + 0.3;
+  const y0 = prop.y + 0.3;
+  const w = prop.w - 0.6;
+  const d = prop.h - 0.6;
+  const inset = 0.55;
+  poly(ctx, rectPoints({ x: x0 + 0.4, y: y0 + 0.4, w, h: d }), palette.shadow);
+  building(ctx, x0, y0, w, d, 0, TOWER_BASE, prop.x * 13 + prop.y);
+  building(
+    ctx,
+    x0 + inset,
+    y0 + inset,
+    w - inset * 2,
+    d - inset * 2,
+    TOWER_BASE,
+    TOWER_TOP,
+    prop.x * 13 + prop.y + 7,
+  );
+
+  // A vertical neon sign hung on the front face, flickering now and then.
+  const flicker = Math.sin(t * 13) > 0.97 ? 0.35 : 1;
+  onPlane(ctx, at(x0 + 0.45, y0 + d + 0.05, 30), () => {
+    const letters = 'DECKER';
+    ctx.fillStyle = palette.windowDark;
+    ctx.beginPath();
+    ctx.roundRect(-8, -letters.length * 12 - 4, 16, letters.length * 12 + 8, 3);
+    ctx.fill();
+    ctx.globalAlpha = flicker;
+    ctx.strokeStyle = palette.pink;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.font = canvasFont('small', 'bold');
+    ctx.fillStyle = palette.pink;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (let i = 0; i < letters.length; i++) {
+      ctx.fillText(letters[i], 0, -letters.length * 12 + 6 + i * 12, 12);
+    }
+    ctx.globalAlpha = 1;
   });
-  const drawHorse = ({ i, angle, base }: (typeof horses)[number]) => {
-    const bob = Math.sin(t * 3 + i * 1.4) * 3;
-    const [x, y] = base;
-    stroke(
-      ctx,
-      [
-        [x, y],
-        [x, y - (roofZ - 6) + (Math.sin(angle) * r * ISO_RY) / 4],
-      ],
-      palette.gold,
-      1.4,
-    );
-    const facing = Math.cos(angle + Math.PI / 2) < 0 ? -1 : 1;
-    const color = i % 2 ? palette.cream : palette.woodLight;
-    const hy = y - 16 + bob;
-    oval(ctx, x, hy, 6, 3.2, color);
-    poly(
-      ctx,
-      [
-        [x + facing * 4, hy - 1],
-        [x + facing * 7, hy - 7],
-        [x + facing * 9, hy - 6],
-        [x + facing * 6, hy + 1],
-      ],
-      color,
-    );
-    stroke(
-      ctx,
-      [
-        [x - 4, hy + 2],
-        [x - 5, hy + 7],
-      ],
-      color,
-      1.4,
-    );
-    stroke(
-      ctx,
-      [
-        [x + 4, hy + 2],
-        [x + 5, hy + 7],
-      ],
-      color,
-      1.4,
-    );
-    poly(
-      ctx,
-      [
-        [x - 2, hy - 3],
-        [x + 2, hy - 3],
-        [x + 1, hy - 1],
-        [x - 1, hy - 1],
-      ],
-      palette.red,
-    );
-  };
-  horses.filter((h) => Math.sin(h.angle) < 0).forEach(drawHorse);
-  const column = rimPoint(c, 0, 0, 6);
-  poly(
-    ctx,
-    [
-      [column[0] - 5, column[1]],
-      [column[0] + 5, column[1]],
-      [column[0] + 5, c[1] - roofZ],
-      [column[0] - 5, c[1] - roofZ],
-    ],
-    palette.gold,
-  );
-  poly(
-    ctx,
-    [
-      [column[0] - 2, column[1]],
-      [column[0] + 2, column[1]],
-      [column[0] + 2, c[1] - roofZ],
-      [column[0] - 2, c[1] - roofZ],
-    ],
-    palette.red,
-  );
-  horses.filter((h) => Math.sin(h.angle) >= 0).forEach(drawHorse);
 
-  dome(ctx, c, r * 1.15, roofZ, 26, RED, turn);
-  scallopRing(ctx, c, r * 1.15, roofZ, 14, 4, [palette.red, palette.cream]);
-  ringFlags(ctx, c, r * 1.05, roofZ - 6, t, 16);
-  knob(ctx, c[0], c[1] - roofZ - 26);
-  flag(ctx, c[0], c[1] - roofZ - 28, t, palette.gold);
+  // A mast on the roof, with a warning light for the spinners.
+  const roof = at(x0 + w / 2, y0 + d / 2, TOWER_BASE + TOWER_TOP);
+  stroke(
+    ctx,
+    [
+      [roof[0], roof[1]],
+      [roof[0], roof[1] - 24],
+    ],
+    palette.metalShade,
+    1.6,
+  );
+  if (Math.sin(t * 3) > 0) oval(ctx, roof[0], roof[1] - 25, 2.2, 2.2, palette.red);
 }
 
 // ── Square things ─────────────────────────────────────────────────────────
@@ -1563,7 +1619,7 @@ const PROP_HEIGHTS: Record<Prop['kind'], number> = {
   'round-tent': 80,
   'peaked-tent': 56,
   'ferris-wheel': 150,
-  carousel: 86,
+  tower: TOWER_BASE + TOWER_TOP + 30,
   wagon: 38,
   cart: 50,
   'ticket-booth': 46,
@@ -1667,7 +1723,7 @@ export function drawArch(ctx: Ctx, map: MidwayMap, t: number) {
     ctx.beginPath();
     ctx.ellipse(0, -10, 12, 9, 0, Math.PI, Math.PI * 2);
     ctx.fill();
-    signBoard(ctx, 'TESSL CARNIVAL', 92, 20, {
+    signBoard(ctx, "DECKER'S CARNIVAL", 92, 20, {
       board: palette.wood,
       edge: palette.woodDark,
       text: palette.gold,
@@ -1756,8 +1812,8 @@ export function drawProp(ctx: Ctx, prop: Prop, t: number) {
       return peakedTent(ctx, prop, t);
     case 'ferris-wheel':
       return ferrisWheel(ctx, prop, t);
-    case 'carousel':
-      return carousel(ctx, prop, t);
+    case 'tower':
+      return tower(ctx, prop, t);
     case 'wagon':
       return wagon(ctx, prop);
     case 'cart':
