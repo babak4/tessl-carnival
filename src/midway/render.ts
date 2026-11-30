@@ -641,7 +641,7 @@ const TOWER_TOP = 56;
 
 /**
  * A stepped concrete megablock, after the towers of Blade Runner's Los
- * Angeles: lit windows, a vertical neon sign and a blinking light on the mast.
+ * Angeles: lit windows, vertical neon signs and a blinking light on the mast.
  */
 function tower(ctx: Ctx, prop: Prop, t: number) {
   const x0 = prop.x + 0.3;
@@ -662,26 +662,31 @@ function tower(ctx: Ctx, prop: Prop, t: number) {
     prop.x * 13 + prop.y + 7,
   );
 
-  // A vertical neon sign hung on the front face, flickering now and then.
+  // Vertical neon signs hung side by side on the front face, tops level,
+  // flickering now and then.
   const flicker = Math.sin(t * 13) > 0.97 ? 0.35 : 1;
-  onPlane(ctx, at(x0 + 0.45, y0 + d + 0.05, 30), () => {
-    const letters = 'DECKER';
-    ctx.fillStyle = palette.windowDark;
-    ctx.beginPath();
-    ctx.roundRect(-8, -letters.length * 12 - 4, 16, letters.length * 12 + 8, 3);
-    ctx.fill();
-    ctx.globalAlpha = flicker;
-    ctx.strokeStyle = palette.pink;
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-    ctx.font = canvasFont('small', 'bold');
-    ctx.fillStyle = palette.pink;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    for (let i = 0; i < letters.length; i++) {
-      ctx.fillText(letters[i], 0, -letters.length * 12 + 6 + i * 12, 12);
-    }
-    ctx.globalAlpha = 1;
+  const words = ['TYRELL', 'CORP'];
+  const tallest = Math.max(...words.map((word) => word.length));
+  words.forEach((letters, column) => {
+    const z = 30 + (tallest - letters.length) * 12;
+    onPlane(ctx, at(x0 + 0.45 + column * 1.2, y0 + d + 0.05, z), () => {
+      ctx.fillStyle = palette.windowDark;
+      ctx.beginPath();
+      ctx.roundRect(-8, -letters.length * 12 - 4, 16, letters.length * 12 + 8, 3);
+      ctx.fill();
+      ctx.globalAlpha = flicker;
+      ctx.strokeStyle = palette.pink;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.font = canvasFont('small', 'bold');
+      ctx.fillStyle = palette.pink;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (let i = 0; i < letters.length; i++) {
+        ctx.fillText(letters[i], 0, -letters.length * 12 + 6 + i * 12, 12);
+      }
+      ctx.globalAlpha = 1;
+    });
   });
 
   // A mast on the roof, with a warning light for the spinners.
